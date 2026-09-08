@@ -1,5 +1,6 @@
 package com.ticketing.concert.entity;
 
+import com.ticketing.concert.exception.NotEnoughSeatsException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -54,7 +55,7 @@ public class ConcertSchedule {
      */
     public void decreaseSeats(int count) {
         if (this.remainingSeats < count) {
-            throw new IllegalStateException("잔여 좌석이 부족합니다. 남은 좌석: " + this.remainingSeats);
+            throw new NotEnoughSeatsException(this.remainingSeats, count);
         }
         this.remainingSeats -= count;
     }

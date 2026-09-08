@@ -7,6 +7,7 @@ import com.ticketing.concert.dto.ScheduleResponse;
 import com.ticketing.concert.entity.Concert;
 import com.ticketing.concert.entity.ConcertSchedule;
 import com.ticketing.concert.exception.ConcertNotFoundException;
+import com.ticketing.concert.exception.ScheduleNotFoundException;
 import com.ticketing.concert.repository.ConcertRepository;
 import com.ticketing.concert.repository.ConcertScheduleRepository;
 import lombok.RequiredArgsConstructor;
@@ -71,5 +72,13 @@ public class ConcertService {
     public Concert getConcertEntity(Long id) {
         return concertRepository.findById(id)
                 .orElseThrow(() -> new ConcertNotFoundException(id));
+    }
+
+    /**
+     * 예매 서비스가 좌석을 차감할 회차를 조회할 때 쓴다.
+     */
+    public ConcertSchedule getScheduleEntity(Long scheduleId) {
+        return concertScheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
     }
 }
