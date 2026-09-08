@@ -13,6 +13,11 @@ spring:
         format_sql: true
     open-in-view: false        # 트랜잭션 밖에서 지연 로딩되는 것을 막는다
 
+jwt:
+  # HS256은 최소 256비트(32바이트) 키를 요구한다. 운영에서는 환경변수로 주입할 것.
+  secret: ticketing-local-dev-secret-key-must-be-at-least-256-bits-long-2026
+  expiration-ms: 3600000       # 1시간
+
 logging:
   level:
     org.hibernate.SQL: debug   # 실행되는 SQL을 콘솔에서 확인
