@@ -4,6 +4,10 @@ spring:
     username: ticketing
     password: ticketing
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # 기본값 10이면 동시성 테스트에서 스레드들이 커넥션을 기다리느라
+      # 실제 동시 실행 수가 줄어든다. 실험 정확도를 위해 늘려 둔다.
+      maximum-pool-size: 50
 
   jpa:
     hibernate:

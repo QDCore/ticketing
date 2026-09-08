@@ -41,4 +41,8 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	defaultCharacterEncoding = 'UTF-8'   // 테스트 콘솔 출력의 한글이 깨지지 않도록
+	testLogging {
+		showStandardStreams = true       // System.out을 Gradle 콘솔에도 보여준다
+	}
 }
