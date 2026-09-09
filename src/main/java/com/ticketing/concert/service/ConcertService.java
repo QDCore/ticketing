@@ -75,10 +75,19 @@ public class ConcertService {
     }
 
     /**
-     * 예매 서비스가 좌석을 차감할 회차를 조회할 때 쓴다.
+     * 단순 조회용. 좌석을 변경하지 않는 경우에만 쓴다.
      */
     public ConcertSchedule getScheduleEntity(Long scheduleId) {
         return concertScheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
+    }
+
+    /**
+     * 좌석을 차감할 때 쓰는 조회. 비관적 쓰기 락을 잡는다.
+     * 반드시 트랜잭션 안에서 호출해야 락이 커밋 시점까지 유지된다.
+     */
+    public ConcertSchedule getScheduleEntityForUpdate(Long scheduleId) {
+        return concertScheduleRepository.findByIdForUpdate(scheduleId)
                 .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
     }
 }

@@ -26,24 +26,22 @@ public class ReservationService {
     private final MemberService memberService;
 
     /**
-     * 예매한다.
+     * 예매한다. 좌석 차감은 비관적 쓰기 락으로 보호한다.
      *
-     * ⚠️ 주의: 이 메서드에는 의도적으로 동시성 제어가 없다.
+     * "조회 → 검사 → 차감"은 Read-Modify-Write 구조라 그냥 두면 동시 요청에서 깨진다.
+     * 락 없이 10석에 100명을 동시에 붙였을 때 실제로 측정된 결과는 다음과 같았다.
+     *   - 성공 8 / 실패 92 (실패 전부 MySQL Deadlock)
+     *   - 잔여 좌석 3, 발행 티켓 8  ->  8 + 3 = 11 (차감 1건 유실, Lost Update)
      *
-     * 아래 세 줄은 "조회 → 검사 → 차감"이라는 전형적인 Read-Modify-Write 구조다.
-     * 요청이 하나씩 들어오면 아무 문제가 없지만, 여러 요청이 동시에 들어오면
-     * 모두가 차감 전의 remainingSeats를 읽고 각자 "자리가 있다"고 판단해 버린다.
-     * 그 결과 잔여 좌석보다 많은 예매가 성사된다. (= Race Condition)
-     *
-     * 4단계에서 이 문제를 테스트로 재현하고, 5~7단계에서 락으로 해결한다.
-     * 그때까지 이 코드는 "고치지 않은 채로" 둔다.
+     * getScheduleEntityForUpdate()가 SELECT ... FOR UPDATE로 행을 잠그면서
+     * 이 세 동작이 트랜잭션 단위로 직렬화된다.
      */
     @Transactional
     public ReservationResponse reserve(String email, ReservationCreateRequest request) {
         Member member = memberService.getByEmail(email);
-        ConcertSchedule schedule = concertService.getScheduleEntity(request.scheduleId());
+        ConcertSchedule schedule = concertService.getScheduleEntityForUpdate(request.scheduleId());
 
-        schedule.decreaseSeats(request.count());   // ← 여기가 문제의 지점
+        schedule.decreaseSeats(request.count());
 
         Reservation reservation = new Reservation(member, schedule, request.count());
         return ReservationResponse.from(reservationRepository.save(reservation));
