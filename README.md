@@ -1,5 +1,7 @@
 # Ticketing
 
+[![CI](https://github.com/QDCore/ticketing/actions/workflows/ci.yml/badge.svg)](https://github.com/QDCore/ticketing/actions/workflows/ci.yml)
+
 공연 예매 백엔드 서비스. **한정된 좌석에 요청이 몰릴 때 어떻게 정합성을 지킬 것인가**를 주제로 만들었습니다.
 
 동시성 제어 방식 세 가지를 직접 구현하고 같은 조건에서 측정해 비교했습니다. 각 단계가 커밋으로 남아 있어, 문제를 발견하고 원인을 분석해 해결한 과정을 히스토리로 따라갈 수 있습니다.
