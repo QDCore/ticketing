@@ -16,5 +16,15 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
 
+  redis:
+    image: redis:7-alpine
+    container_name: ticketing-redis
+    ports:
+      - "6379:6379"
+    environment:
+      TZ: Asia/Seoul
+    # 분산 락 용도라서 영속화가 필요 없다. 오히려 디스크 쓰기가 지연만 늘린다.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
 volumes:
   mysql-data:
