@@ -38,6 +38,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 누구나 접근 가능
                         .requestMatchers("/api/members/signup", "/api/members/login").permitAll()
+                        // 컨테이너 헬스체크와 CI가 기동 여부를 확인하는 경로
+                        .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/concerts/**").permitAll()
                         // 나머지는 인증 필요 (공연 등록, 회차 등록, 이후의 예매 등)
                         .anyRequest().authenticated())

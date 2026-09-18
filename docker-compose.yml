@@ -15,6 +15,15 @@ services:
       - --collation-server=utf8mb4_unicode_ci
     volumes:
       - mysql-data:/var/lib/mysql
+    # 컨테이너가 "실행 중"인 것과 "접속을 받을 준비가 된 것"은 다르다.
+    # MySQL은 첫 기동 시 초기화에 수십 초가 걸리므로, 준비 여부를 따로 확인해야
+    # 앱이 접속 실패로 죽는 일을 막을 수 있다.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uticketing", "-pticketing"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
 
   redis:
     image: redis:7-alpine
@@ -25,6 +34,41 @@ services:
       TZ: Asia/Seoul
     # 분산 락 용도라서 영속화가 필요 없다. 오히려 디스크 쓰기가 지연만 늘린다.
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ticketing-app
+    ports:
+      - "8080:8080"
+    environment:
+      # 컨테이너끼리는 서비스 이름으로 통신한다. localhost가 아니다.
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ticketing
+      DB_USERNAME: ticketing
+      DB_PASSWORD: ticketing
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      # compose로 띄울 때는 재시작해도 데이터가 남도록 update를 쓴다.
+      JPA_DDL_AUTO: update
+      SQL_LOG_LEVEL: info
+      # 실제 배포라면 이 값은 compose 파일이 아니라 비밀 관리 도구로 주입해야 한다.
+      JWT_SECRET: ticketing-docker-secret-key-must-be-at-least-256-bits-long-2026
+      TZ: Asia/Seoul
+    depends_on:
+      # 단순히 "먼저 시작"이 아니라 "준비될 때까지 기다림"이다.
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   mysql-data:

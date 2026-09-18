@@ -8,35 +8,54 @@ server:
     accept-count: 200
     max-connections: 1000
 
+# 모든 설정은 ${환경변수:기본값} 형태로 뺐다.
+# 기본값은 로컬 개발용(localhost)이라 IDE에서 그냥 실행해도 동작하고,
+# 컨테이너로 띄울 때는 docker-compose가 환경변수를 주입해 덮어쓴다.
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/ticketing?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
-    username: ticketing
-    password: ticketing
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:ticketing}?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    username: ${DB_USERNAME:ticketing}
+    password: ${DB_PASSWORD:ticketing}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       # 기본값 10이면 동시성 테스트에서 스레드들이 커넥션을 기다리느라
       # 실제 동시 실행 수가 줄어든다. 실험 정확도를 위해 늘려 둔다.
-      maximum-pool-size: 50
+      maximum-pool-size: ${DB_POOL_SIZE:50}
 
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
 
   jpa:
     hibernate:
-      ddl-auto: create        # 개발 초기: 실행할 때마다 테이블을 새로 만든다
+      # create  : 실행할 때마다 테이블을 새로 만든다 (로컬 개발·테스트)
+      # update  : 없는 것만 만들고 데이터는 유지한다 (docker compose)
+      # validate: 스키마가 엔티티와 맞는지 확인만 한다 (운영에서 써야 하는 값)
+      ddl-auto: ${JPA_DDL_AUTO:create}
     properties:
       hibernate:
         format_sql: true
     open-in-view: false        # 트랜잭션 밖에서 지연 로딩되는 것을 막는다
 
 jwt:
-  # HS256은 최소 256비트(32바이트) 키를 요구한다. 운영에서는 환경변수로 주입할 것.
-  secret: ticketing-local-dev-secret-key-must-be-at-least-256-bits-long-2026
-  expiration-ms: 3600000       # 1시간
+  # HS256은 최소 256비트(32바이트) 키를 요구한다.
+  # 여기 적힌 값은 로컬 개발 전용이며, 실제 배포에서는 반드시 JWT_SECRET 환경변수로 주입해야 한다.
+  # 시크릿이 유출되면 누구나 임의의 사용자로 위조한 토큰을 만들 수 있다.
+  secret: ${JWT_SECRET:ticketing-local-dev-secret-key-must-be-at-least-256-bits-long-2026}
+  expiration-ms: ${JWT_EXPIRATION_MS:3600000}   # 1시간
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # 컨테이너 헬스체크와 CI에서 기동 여부를 확인하는 용도.
+        # 필요한 것만 노출한다. 전체 공개(*)는 내부 정보가 새어 나간다.
+        include: health
+  endpoint:
+    health:
+      show-details: never
 
 logging:
   level:
-    org.hibernate.SQL: debug   # 실행되는 SQL을 콘솔에서 확인
+    org.hibernate.SQL: ${SQL_LOG_LEVEL:debug}   # 실행되는 SQL을 콘솔에서 확인
