@@ -1,3 +1,13 @@
+server:
+  tomcat:
+    # 기본값(threads.max=200 + accept-count=100)은 동시 300 요청에서 수용 한계에 걸려
+    # 일부 연결이 ConnectException으로 거부된다. 락 방식별 성능을 비교하는 것이 목적인데
+    # 서버 수용량이 병목이 되면 측정이 오염되므로 여유를 둔다.
+    threads:
+      max: 400
+    accept-count: 200
+    max-connections: 1000
+
 spring:
   datasource:
     url: jdbc:mysql://localhost:3306/ticketing?serverTimezone=Asia/Seoul&characterEncoding=UTF-8

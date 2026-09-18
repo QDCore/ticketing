@@ -41,9 +41,30 @@ dependencies {
 }
 
 tasks.named('test') {
-	useJUnitPlatform()
+	// 부하 테스트는 수십 초가 걸리므로 일반 테스트 실행에서는 제외한다.
+	useJUnitPlatform {
+		excludeTags 'load'
+	}
 	defaultCharacterEncoding = 'UTF-8'   // 테스트 콘솔 출력의 한글이 깨지지 않도록
 	testLogging {
 		showStandardStreams = true       // System.out을 Gradle 콘솔에도 보여준다
 	}
+}
+
+// ./gradlew loadTest 로 부하 테스트만 실행한다. MySQL과 Redis가 떠 있어야 한다.
+tasks.register('loadTest', Test) {
+	group = 'verification'
+	description = 'HTTP 부하 테스트를 실행한다 (@Tag("load"))'
+
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+
+	useJUnitPlatform {
+		includeTags 'load'
+	}
+	defaultCharacterEncoding = 'UTF-8'
+	testLogging {
+		showStandardStreams = true
+	}
+	outputs.upToDateWhen { false }   // 측정이 목적이므로 매번 실제로 돌려야 한다
 }
