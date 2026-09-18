@@ -30,16 +30,17 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 예매 동시성 테스트.
+ * 예매 동시성 테스트 - 비관적 락.
  *
  * 좌석은 10석뿐인데 100명이 "동시에" 1매씩 예매를 시도한다.
  * 올바른 시스템이라면 10명만 성공하고 90명은 실패해야 한다.
  *
- * 현재 ReservationService.reserve()에는 동시성 제어가 없으므로 이 테스트는 실패한다.
- * 실패하는 것이 정상이며, 문제를 눈으로 확인하는 것이 이 테스트의 목적이다.
+ * 이 테스트는 처음 작성했을 때(커밋 06678e1) 실패했다. 당시 측정값은
+ * 성공 8 / 실패 92(전부 MySQL Deadlock), 잔여 3 + 발행 8 = 11 로 정합성이 깨져 있었다.
+ * ReservationService.reserve()에 비관적 락을 적용한 뒤부터 통과한다.
  */
 @SpringBootTest
-@DisplayName("예매 동시성 테스트")
+@DisplayName("예매 동시성 테스트 - 비관적 락")
 class ReservationConcurrencyTest {
 
     private static final int TOTAL_SEATS = 10;
@@ -130,11 +131,13 @@ class ReservationConcurrencyTest {
                 .as("모든 스레드가 출발선에 서야 한다")
                 .isTrue();
 
+        long startedAt = System.currentTimeMillis();
         start.countDown();   // 탕! 동시에 출발
 
         assertThat(done.await(60, TimeUnit.SECONDS))
                 .as("모든 요청이 60초 안에 끝나야 한다")
                 .isTrue();
+        long elapsedMs = System.currentTimeMillis() - startedAt;
 
         executor.shutdown();
 
@@ -151,13 +154,15 @@ class ReservationConcurrencyTest {
                 DB 잔여 좌석    : %d      (기대값 0)
                 실제 발행 티켓  : %d      (기대값 %d)
                 초과 발행       : %d 매
+                소요 시간       : %d ms
                 =====================================
                 """.formatted(
                 TOTAL_SEATS, THREAD_COUNT,
                 successCount.get(), failureCount.get(),
                 remainingSeats,
                 soldCount, TOTAL_SEATS,
-                Math.max(0, soldCount - TOTAL_SEATS)));
+                Math.max(0, soldCount - TOTAL_SEATS),
+                elapsedMs));
 
         System.out.println("---------- 실패 사유별 집계 ----------");
         failureReasons.entrySet().stream()

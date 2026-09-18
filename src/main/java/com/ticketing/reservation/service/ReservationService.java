@@ -10,6 +10,7 @@ import com.ticketing.reservation.dto.ReservationResponse;
 import com.ticketing.reservation.entity.Reservation;
 import com.ticketing.reservation.exception.ReservationNotFoundException;
 import com.ticketing.reservation.repository.ReservationRepository;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final ConcertService concertService;
     private final MemberService memberService;
+    private final EntityManager entityManager;
 
     /**
      * 예매한다. 좌석 차감은 비관적 쓰기 락으로 보호한다.
@@ -42,6 +44,39 @@ public class ReservationService {
         ConcertSchedule schedule = concertService.getScheduleEntityForUpdate(request.scheduleId());
 
         schedule.decreaseSeats(request.count());
+
+        Reservation reservation = new Reservation(member, schedule, request.count());
+        return ReservationResponse.from(reservationRepository.save(reservation));
+    }
+
+    /**
+     * 낙관적 락 방식의 예매. 비교 실험을 위해 비관적 락 경로와 나란히 둔다.
+     *
+     * 행을 잠그지 않고 그냥 읽는다. 대신 ConcertSchedule의 @Version 덕분에
+     * 커밋 시점의 UPDATE에 "WHERE version = 내가 읽은 값" 조건이 붙는다.
+     * 그사이 누가 먼저 커밋했다면 0행이 수정되고 ObjectOptimisticLockingFailureException이 터진다.
+     *
+     * 주의: 재시도는 이 메서드 안에서 하면 안 된다. 예외가 나면 트랜잭션이 이미 롤백 대상이라
+     * 같은 트랜잭션 안에서 다시 시도해봐야 소용없다. 재시도는 트랜잭션 "바깥"인
+     * OptimisticReservationExecutor가 담당한다.
+     */
+    @Transactional
+    public ReservationResponse reserveOptimistic(String email, ReservationCreateRequest request) {
+        Member member = memberService.getByEmail(email);
+        ConcertSchedule schedule = concertService.getScheduleEntity(request.scheduleId());
+
+        schedule.decreaseSeats(request.count());
+
+        // 여기서 flush를 하지 않으면 데드락이 난다.
+        //
+        // JPA는 커밋 시점에 INSERT를 UPDATE보다 먼저 내보낸다. 그러면
+        //   1) reservation INSERT가 FK 확인을 위해 concert_schedule 부모 행에 S락을 잡고
+        //   2) 뒤이은 concert_schedule UPDATE가 같은 행의 X락을 요구한다
+        // 모든 트랜잭션이 S를 쥔 채 X를 기다려 순환 대기에 빠진다.
+        // (@Version은 Lost Update를 막을 뿐, 락을 잡는 순서를 바꿔 주지는 않는다)
+        //
+        // 좌석 UPDATE를 먼저 내보내 X락부터 잡게 하면 락 획득 순서가 통일되어 데드락이 사라진다.
+        entityManager.flush();
 
         Reservation reservation = new Reservation(member, schedule, request.count());
         return ReservationResponse.from(reservationRepository.save(reservation));

@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -39,6 +40,20 @@ public class ConcertSchedule {
 
     @Column(nullable = false)
     private int price;
+
+    /**
+     * 낙관적 락용 버전 컬럼.
+     *
+     * 이 필드가 있으면 JPA는 UPDATE에 자동으로 조건을 붙인다.
+     *   UPDATE concert_schedule SET ..., version = 4 WHERE id = ? AND version = 3
+     * 다른 트랜잭션이 먼저 커밋해 version이 올라가 있으면 0행이 수정되고,
+     * JPA가 이를 감지해 ObjectOptimisticLockingFailureException을 던진다.
+     *
+     * 비관적 락(findByIdForUpdate) 경로에는 영향이 없다. 이미 행이 잠겨 직렬화되므로
+     * 버전이 어긋날 일 자체가 없기 때문이다.
+     */
+    @Version
+    private Long version;
 
     public ConcertSchedule(Concert concert, LocalDateTime startAt, int totalSeats, int price) {
         this.concert = concert;

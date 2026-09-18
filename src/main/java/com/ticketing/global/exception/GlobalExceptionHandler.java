@@ -5,6 +5,7 @@ import com.ticketing.concert.exception.NotEnoughSeatsException;
 import com.ticketing.concert.exception.ScheduleNotFoundException;
 import com.ticketing.member.exception.DuplicateEmailException;
 import com.ticketing.reservation.exception.AlreadyCanceledException;
+import com.ticketing.reservation.exception.ReservationConflictException;
 import com.ticketing.reservation.exception.ReservationNotFoundException;
 import com.ticketing.member.exception.InvalidCredentialsException;
 import com.ticketing.member.exception.MemberNotFoundException;
@@ -57,7 +58,7 @@ public class GlobalExceptionHandler {
     /**
      * 좌석 부족·중복 취소는 "요청은 올바른데 지금 상태에서는 처리할 수 없는" 경우라 409를 쓴다.
      */
-    @ExceptionHandler({NotEnoughSeatsException.class, AlreadyCanceledException.class})
+    @ExceptionHandler({NotEnoughSeatsException.class, AlreadyCanceledException.class, ReservationConflictException.class})
     public ResponseEntity<ErrorResponse> handleConflict(RuntimeException e) {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
