@@ -5,10 +5,10 @@ services:
     ports:
       - "3306:3306"
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ticketing
       MYSQL_USER: ticketing
-      MYSQL_PASSWORD: ticketing
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       TZ: Asia/Seoul
     command:
       - --character-set-server=utf8mb4
@@ -19,7 +19,7 @@ services:
     # MySQL은 첫 기동 시 초기화에 수십 초가 걸리므로, 준비 여부를 따로 확인해야
     # 앱이 접속 실패로 죽는 일을 막을 수 있다.
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uticketing", "-pticketing"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uticketing -p\"$$MYSQL_PASSWORD\""]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -53,14 +53,14 @@ services:
       DB_PORT: 3306
       DB_NAME: ticketing
       DB_USERNAME: ticketing
-      DB_PASSWORD: ticketing
+      DB_PASSWORD: ${DB_PASSWORD}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       # compose로 띄울 때는 재시작해도 데이터가 남도록 update를 쓴다.
       JPA_DDL_AUTO: update
       SQL_LOG_LEVEL: info
-      # 실제 배포라면 이 값은 compose 파일이 아니라 비밀 관리 도구로 주입해야 한다.
-      JWT_SECRET: ticketing-docker-secret-key-must-be-at-least-256-bits-long-2026
+      # 비밀값은 커밋하지 않고 .env(gitignore)에서 주입한다. .env.example 참고.
+      JWT_SECRET: ${JWT_SECRET}
       TZ: Asia/Seoul
     depends_on:
       # 단순히 "먼저 시작"이 아니라 "준비될 때까지 기다림"이다.
